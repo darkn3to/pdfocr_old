@@ -71,6 +71,17 @@ Provide source and destination arguments to run the existing command-line interf
 
 OCR is CPU- and memory-intensive. The previous parallel path rendered pages against a shared PDFBox document in worker threads, created a new Tesseract engine for every page, queued every page at once, reloaded the font for each page, and PNG-encoded each page before embedding it. The updated path keeps PDF rendering and PDF writes on the request thread, reuses one OCR engine per worker, caps OCR workers at four, bounds in-flight page images, loads the font once, and embeds images directly. OCR remains parallel; PDFBox operations stay serial to avoid unsafe shared-document access.
 
+## Application structure
+
+The application follows a layered layout inspired by the Atlas repository:
+
+• `controller` handles API routes and request validation; `api` owns the HTTP server lifecycle.
+
+• `services` contains conversion orchestration, page OCR, and searchable-PDF writing.
+
+• `model`, `dto`, and `exception` hold page work, response shapes, and domain errors; `cli` keeps command-line handling separate.
+
+
 ## Packaged Binaries
    You may download the application from the 'Releases' tab. The pdfocr.exe is a CLI-based application that can be executed by navigating to the directory having the .exe file and running:
     ```
