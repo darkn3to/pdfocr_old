@@ -8,7 +8,7 @@ This application converts image-based PDFs into text-embedded PDFs using Tessera
 
 • Ensures the output PDF retains the original layout and formatting while embedding the extracted text.
 
-• Multi-threading support for processing mutiple pages in parallel. 
+• Optional multi-threading for processing multiple pages in parallel.
 
 
 ## Requirements / Dependencies
@@ -21,7 +21,29 @@ This application converts image-based PDFs into text-embedded PDFs using Tessera
 • <b>Gradle</b> - a build automation tool.
 
 
-## Usage
+## REST API
+
+Start the application without arguments to expose the API on port `8080`. The port and maximum upload size can be changed with `pdfocr.api.port` and `pdfocr.api.max-upload-bytes`.
+
+• `GET /api/health` returns `{"status":"ok"}`.
+
+• `POST /api/ocr` accepts a raw PDF body with `Content-Type: application/pdf` and returns a searchable PDF. Page OCR is parallel by default; use `?parallel=false` to process sequentially. The default upload limit is 50 MiB.
+
+Example:
+
+```sh
+curl -X POST http://localhost:8080/api/ocr \
+  -H 'Content-Type: application/pdf' \
+  --data-binary @scanned.pdf \
+  --output searchable.pdf
+```
+
+Invalid PDF bodies return `400`, unsupported content types return `415`, oversized uploads return `413`, and processing failures return `500`.
+
+## CLI Usage
+
+Provide source and destination arguments to run the existing command-line interface:
+
 1. Clone the repository by using the command:
    ```cmd
    git clone https://github.com/darkn3to/pdfocr.git
@@ -44,6 +66,10 @@ This application converts image-based PDFs into text-embedded PDFs using Tessera
     ```cmd
     java -jar app/build/libs/pdf_ocr-1.0-all.jar <source_file_path> <dest_file_path> m
     ```
+
+## Performance notes
+
+OCR is CPU- and memory-intensive. The previous parallel path rendered pages against a shared PDFBox document in worker threads, created a new Tesseract engine for every page, queued every page at once, reloaded the font for each page, and PNG-encoded each page before embedding it. The updated path keeps PDF rendering and PDF writes on the request thread, reuses one OCR engine per worker, caps OCR workers at four, bounds in-flight page images, loads the font once, and embeds images directly. OCR remains parallel; PDFBox operations stay serial to avoid unsafe shared-document access.
 
 ## Packaged Binaries
    You may download the application from the 'Releases' tab. The pdfocr.exe is a CLI-based application that can be executed by navigating to the directory having the .exe file and running:
